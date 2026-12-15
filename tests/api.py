@@ -1,5 +1,9 @@
 import hashlib, time, urllib.request, urllib.error
 import boto3
+from concurrent.futures import ThreadPoolExecutor
+from botocore.auth import S3SigV4Auth
+from botocore.awsrequest import AWSRequest
+from botocore.credentials import Credentials
 from botocore.config import Config
 from botocore.exceptions import ClientError
 from cluster import Cluster, addr, BASE, until, run
@@ -29,6 +33,22 @@ def expect(code,fn):
 
 def api(c):
     s=boot(c)
+    def create(i):
+        target=url+"/ticks/atomic"
+        body=str(i).encode()
+        req=AWSRequest(method="PUT",url=target,data=body,headers={"If-None-Match":"*"})
+        creds=Credentials(c.env["ACCESS_KEY"],c.env["SECRET_KEY"])
+        S3SigV4Auth(creds,"s3","us-east-1").add_auth(req)
+        try:
+            with urllib.request.urlopen(urllib.request.Request(target,body,dict(req.headers),method="PUT"),timeout=10) as resp:
+                return resp.status
+        except urllib.error.HTTPError as e:
+            return e.code
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        codes=list(pool.map(create,range(6)))
+    assert sorted(codes)==[200]+[412]*5,codes
+    assert s.get_object(Bucket="ticks",Key="atomic")["Body"].read()==str(codes.index(200)).encode()
+    print("PASS six concurrent create-only writes, one winner",flush=True)
     obj=dict(Bucket="ticks",Key="nifty/20 dec +&.bin")
     try: http("/ticks/test")
     except urllib.error.HTTPError as e: assert e.code==403

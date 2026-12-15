@@ -47,8 +47,11 @@ public:
         throw Error{412, "PreconditionFailed"};
       // A timeout may mask a committed mutation. Never submit it again
       // automatically.
-      if (t.writes_size() && st.error_message() != "leader quorum unavailable")
+      if (t.writes_size() &&
+          st.error_message() != "leader quorum unavailable") {
+        hint = (j + 1) % nodes.size();
         break;
+      }
     }
     throw Error{503, "MetadataUnavailable"};
   }
@@ -63,17 +66,18 @@ class Store {
   using Stub = std::unique_ptr<Disk::Stub>;
   std::map<std::string, Stub> disks;
   std::vector<std::string> up;
+  Ring ring{std::vector<std::string>{}};
   mutable std::shared_mutex membership;
   std::map<std::string, int> misses;
   const unsigned copies = std::stoul(env("REPLICAS", "3")),
                  quorum = std::stoul(env("WRITE_QUORUM", "2"));
-  std::jthread worker;
+  std::jthread worker, monitor;
   static std::string blob(const Manifest &m, int i) {
     return m.version() + "/" + std::to_string(i);
   }
   std::vector<std::string> placement(const Manifest &m) const {
     std::shared_lock lock(membership);
-    return Ring(up).place(m.version(), m.coded() ? 6 : m.copies());
+    return ring.place(m.version(), m.coded() ? 6 : m.copies());
   }
   void heartbeat() {
     std::vector<std::future<std::string>> jobs;
@@ -84,10 +88,14 @@ class Store {
         Empty e;
         return p->Ping(&ctx, Empty{}, &e).ok() ? n : std::string{};
       }));
+    std::vector<std::string> healthy;
+    for (auto &job : jobs)
+      healthy.push_back(job.get());
     std::unique_lock lock(membership);
+    auto previous = up;
     size_t i = 0;
     for (auto &[name, _] : disks) {
-      auto ok = !jobs[i++].get().empty();
+      auto ok = !healthy[i++].empty();
       auto pos = std::find(up.begin(), up.end(), name);
       if (ok) {
         misses[name] = 0;
@@ -96,6 +104,8 @@ class Store {
       } else if (++misses[name] >= 2 && pos != up.end())
         up.erase(pos);
     }
+    if (up != previous)
+      ring = Ring(up);
     live = up.size();
   }
   bool put(const std::string &node, const Manifest &m, unsigned i,
@@ -189,11 +199,16 @@ public:
         disks.size() > 32)
       throw std::runtime_error("invalid placement policy");
     heartbeat();
+    monitor = std::jthread([this](std::stop_token stop) {
+      while (!stop.stop_requested()) {
+        std::this_thread::sleep_for(750ms);
+        heartbeat();
+      }
+    });
     worker = std::jthread([this](std::stop_token stop) {
       std::string after;
       while (!stop.stop_requested()) {
         std::this_thread::sleep_for(750ms);
-        heartbeat();
         try {
           Txn t;
           t.set_read("v/");
@@ -219,7 +234,9 @@ public:
     });
   }
   ~Store() {
+    monitor.request_stop();
     worker.request_stop();
+    monitor.join();
     worker.join();
   }
   Manifest write(const Bytes &data, bool coded, std::string type) {
