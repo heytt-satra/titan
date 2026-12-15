@@ -12,3 +12,4 @@ set -a
 . ./.env
 set +a
 python3 scripts/smoke.py
+python3 examples/replay.py

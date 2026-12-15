@@ -31,3 +31,4 @@ The services also require the Ubuntu packages libgrpc++-dev protobuf-compiler-gr
 
 10. Build the multi-stage Docker image and run all four suites inside its builder. Launch three metadata voters, seven disks and a loopback gateway with Compose. Run sh scripts/init.sh, docker build -t titan:local ., docker compose up -d --no-build --pull never, then load the .env variables and run python3 scripts/smoke.py.
 11. Render and strictly validate the eleven Kubernetes resources described in [the deployment runbook](deploy/README.md). Keep live provisioning and CI usage disabled by default.
+12. Run python3 examples/replay.py against the local gateway to verify version-pinned snapshots, late arrivals and deterministic ordering.
