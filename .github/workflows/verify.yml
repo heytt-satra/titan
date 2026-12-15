@@ -1,0 +1,24 @@
+name: Verify TITAN
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  linux:
+    if: vars.TITAN_ENABLE_LOCAL_CI == 'true'
+    runs-on: [self-hosted, linux, x64, titan-ephemeral]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build, test and run signed smoke checks
+        run: sh scripts/verify.sh
+      - name: Validate Kubernetes objects
+        run: |
+          docker run --rm -i ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary -kubernetes-version 1.31.0 < build/resources.yaml
+      - name: Stop the disposable test stack
+        if: always()
+        run: docker compose down || true
