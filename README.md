@@ -21,3 +21,7 @@ ctest --test-dir build --output-on-failure
 4. Persist Raft terms and votes before replying. Persist each log entry before replication. Commit the applied key changes and commit index in the same RocksDB batch. A leader appends a term barrier and must confirm a majority for reads. The three-process test kills the leader, verifies catch-up, restarts the entire metadata group and checks minority refusal. Run it with CTest.
 
 The services also require the Ubuntu packages libgrpc++-dev protobuf-compiler-grpc libprotobuf-dev librocksdb-dev pkg-config and python3.
+
+5. Wire the HTTP gateway to the two gRPC services. Sign path-style requests with AWS Signature V4. Keep version manifests separate from the current pointer, and update both atomically. Replicate multipart parts until completion, then materialize one final version.
+6. Verify each shard against committed metadata, then verify the assembled payload. Scrub old and current versions in bounded scan pages. Write replacements before a compare-and-swap publishes new locations. A spare seventh disk lets a six-shard stripe rebalance after one failure.
+7. Run tests/api.py through CTest. The eleven-process suite exercises boto3 interoperability, corrupt data, repair, rebalancing, erasures and failed writes. Additional dependencies are libcpp-httplib-dev libtinyxml2-dev and python3-boto3.

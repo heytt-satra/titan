@@ -277,7 +277,8 @@ class Consensus final : public Meta::Service {
       append(batch, e);
       db.sync(batch);
     }
-    return round() ? Status::OK : retry;
+    return round() ? Status::OK
+                   : Status{StatusCode::UNKNOWN, "commit outcome unknown"};
   }
 
 public:
