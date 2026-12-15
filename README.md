@@ -28,3 +28,6 @@ The services also require the Ubuntu packages libgrpc++-dev protobuf-compiler-gr
 
 8. Partition the metadata group with six independent TCP relays in tests/partition.py. Isolate the live leader, write through the remaining majority, heal the links and fail the new leader. Assert that only the majority value survives. Also race six conditional PUT requests. Exactly one may create the object.
 9. Keep periodic disk probes independent of background scans. Rebuild the hash ring only on membership changes. Run python3 tests/benchmark.py build to measure signed client requests, payload amplification and nearest-rank latency percentiles.
+
+10. Build the multi-stage Docker image and run all four suites inside its builder. Launch three metadata voters, seven disks and a loopback gateway with Compose. Run sh scripts/init.sh, docker build -t titan:local ., docker compose up -d --no-build --pull never, then load the .env variables and run python3 scripts/smoke.py.
+11. Render and strictly validate the eleven Kubernetes resources described in [the deployment runbook](deploy/README.md). Keep live provisioning and CI usage disabled by default.

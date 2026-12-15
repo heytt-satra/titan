@@ -1,0 +1,84 @@
+name: titan
+x-node: &node
+  image: titan:local
+  restart: unless-stopped
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  networks: [cluster]
+x-common: &common
+  TITAN_CLUSTER_KEY: ${TITAN_CLUSTER_KEY:?run scripts/init.sh}
+x-meta: &meta
+  <<: *common
+  META: meta0:50051,meta1:50051,meta2:50051
+x-disk: &disk
+  <<: *node
+  environment: *common
+  command: ["titan-disk"]
+services:
+  meta0:
+    <<: *node
+    command: ["titan-meta"]
+    environment:
+      <<: *meta
+      NODE_ID: meta0:50051
+    volumes: ["meta0:/data"]
+  meta1:
+    <<: *node
+    command: ["titan-meta"]
+    environment:
+      <<: *meta
+      NODE_ID: meta1:50051
+    volumes: ["meta1:/data"]
+  meta2:
+    <<: *node
+    command: ["titan-meta"]
+    environment:
+      <<: *meta
+      NODE_ID: meta2:50051
+    volumes: ["meta2:/data"]
+  disk0:
+    <<: *disk
+    volumes: ["disk0:/data"]
+  disk1:
+    <<: *disk
+    volumes: ["disk1:/data"]
+  disk2:
+    <<: *disk
+    volumes: ["disk2:/data"]
+  disk3:
+    <<: *disk
+    volumes: ["disk3:/data"]
+  disk4:
+    <<: *disk
+    volumes: ["disk4:/data"]
+  disk5:
+    <<: *disk
+    volumes: ["disk5:/data"]
+  disk6:
+    <<: *disk
+    volumes: ["disk6:/data"]
+  gateway:
+    <<: *node
+    build: .
+    environment:
+      <<: *meta
+      DISKS: disk0:50051,disk1:50051,disk2:50051,disk3:50051,disk4:50051,disk5:50051,disk6:50051
+      ACCESS_KEY: ${ACCESS_KEY:?run scripts/init.sh}
+      SECRET_KEY: ${SECRET_KEY:?run scripts/init.sh}
+      REPLICAS: ${REPLICAS:-3}
+      WRITE_QUORUM: ${WRITE_QUORUM:-2}
+    ports: ["127.0.0.1:${TITAN_PORT:-9000}:9000"]
+networks:
+  cluster: {}
+volumes:
+  meta0: {}
+  meta1: {}
+  meta2: {}
+  disk0: {}
+  disk1: {}
+  disk2: {}
+  disk3: {}
+  disk4: {}
+  disk5: {}
+  disk6: {}
