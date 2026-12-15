@@ -1,0 +1,15 @@
+find_package(Protobuf REQUIRED)
+find_package(gRPC CONFIG REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(ROCKS REQUIRED IMPORTED_TARGET rocksdb)
+set(PROTO_DIR ${CMAKE_CURRENT_SOURCE_DIR}/proto)
+add_custom_command(OUTPUT titan.pb.cc titan.pb.h titan.grpc.pb.cc titan.grpc.pb.h
+ COMMAND protobuf::protoc --cpp_out=. --grpc_out=. --plugin=protoc-gen-grpc=$<TARGET_FILE:gRPC::grpc_cpp_plugin>
+ -I ${PROTO_DIR} ${PROTO_DIR}/titan.proto DEPENDS ${PROTO_DIR}/titan.proto)
+add_library(rpc titan.pb.cc titan.grpc.pb.cc)
+target_include_directories(rpc PUBLIC ${CMAKE_CURRENT_BINARY_DIR})
+target_link_libraries(rpc PUBLIC core gRPC::grpc++ protobuf::libprotobuf)
+foreach(service disk meta)
+ add_executable(titan-${service} src/${service}.cpp)
+ target_link_libraries(titan-${service} PRIVATE rpc PkgConfig::ROCKS)
+endforeach()

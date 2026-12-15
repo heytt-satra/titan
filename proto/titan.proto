@@ -1,0 +1,42 @@
+syntax = "proto3";
+package titan;
+
+message Empty {}
+message Blob { string key=1; bytes data=2; string checksum=3; }
+service Disk {
+ rpc Ping(Empty) returns (Empty);
+ rpc Store(Blob) returns (Empty);
+ rpc Fetch(Blob) returns (Blob);
+}
+
+message Location { string node=1; uint32 index=2; string checksum=3; }
+message Manifest {
+ string version=1;
+ string checksum=2;
+ uint64 size=3;
+ bool coded=4;
+ bool deleted=5;
+ repeated Location locations=6;
+ uint32 copies=7;
+ string type=8;
+ string etag=9;
+}
+message Pair {string key=1; bytes value=2;}
+message Txn {
+ repeated Pair writes=1;
+ repeated Pair guards=2;
+ string read=3;
+ string after=4;
+ bool scan=5;
+}
+message Result { repeated Pair items=1; uint64 term=2; uint64 committed=3; bool leader=4; }
+message Entry { uint64 term=1; repeated Pair writes=2; }
+message VoteRequest {uint64 term=1; string candidate=2; uint64 index=3; uint64 last_term=4;}
+message AppendRequest {uint64 term=1; uint64 prev=2; uint64 prev_term=3; repeated Entry entries=4; uint64 commit=5;}
+message Answer {uint64 term=1; bool ok=2; uint64 next=3;}
+service Meta {
+ rpc Vote(VoteRequest) returns (Answer);
+ rpc Append(AppendRequest) returns (Answer);
+ rpc Execute(Txn) returns (Result);
+ rpc Inspect(Empty) returns (Result);
+}

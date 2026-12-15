@@ -16,3 +16,8 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j 4
 ctest --test-dir build --output-on-failure
 ```
+
+3. Define the shard and metadata RPCs in Protocol Buffers. A disk checks the payload and synchronously writes its RocksDB WAL before acknowledging. A shared cluster secret is required on each RPC.
+4. Persist Raft terms and votes before replying. Persist each log entry before replication. Commit the applied key changes and commit index in the same RocksDB batch. A leader appends a term barrier and must confirm a majority for reads. The three-process test kills the leader, verifies catch-up, restarts the entire metadata group and checks minority refusal. Run it with CTest.
+
+The services also require the Ubuntu packages libgrpc++-dev protobuf-compiler-grpc libprotobuf-dev librocksdb-dev pkg-config and python3.
