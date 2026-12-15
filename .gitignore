@@ -1,0 +1,10 @@
+/build*/
+/data/
+.env
+*.pem
+*.key
+__pycache__/
+*.tfstate*
+.terraform/
+*.tfvars
+*.tfplan
